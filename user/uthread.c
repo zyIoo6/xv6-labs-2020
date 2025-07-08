@@ -11,14 +11,37 @@
 #define MAX_THREAD  4
 
 
+struct context
+{
+  uint64 ra;
+  uint64 sp;
+
+  // callee-saved
+  uint64 s0;
+  uint64 s1;
+  uint64 s2;
+  uint64 s3;
+  uint64 s4;
+  uint64 s5;
+  uint64 s6;
+  uint64 s7;
+  uint64 s8;
+  uint64 s9;
+  uint64 s10;
+  uint64 s11;
+};
+
+
+//这个其实是个协程
 struct thread {
+  //struct spinlock lock;//需要一个协程锁，让他切换的时候不会被中断
   char       stack[STACK_SIZE]; /* the thread's stack */
   int        state;             /* FREE, RUNNING, RUNNABLE */
-
+  struct context context; //用于保存上下文
 };
-struct thread all_thread[MAX_THREAD];
-struct thread *current_thread;
-extern void thread_switch(uint64, uint64);
+struct thread all_thread[MAX_THREAD];//当前的协程池
+struct thread *current_thread;//当前运行的协程
+extern void thread_switch(uint64, uint64);//其他线程切换的实现
               
 void 
 thread_init(void)
@@ -56,13 +79,13 @@ thread_schedule(void)
   }
 
   if (current_thread != next_thread) {         /* switch threads?  */
+    
     next_thread->state = RUNNING;
     t = current_thread;
     current_thread = next_thread;
-    /* YOUR CODE HERE
-     * Invoke thread_switch to switch from t to next_thread:
-     * thread_switch(??, ??);
-     */
+  
+    thread_switch((uint64)&t->context,(uint64)&current_thread->context);
+     
   } else
     next_thread = 0;
 }
@@ -76,7 +99,11 @@ thread_create(void (*func)())
     if (t->state == FREE) break;
   }
   t->state = RUNNABLE;
-  // YOUR CODE HERE
+  //构造一个context让他第一次调用的时候直接从函数入口开始执行
+  t->context.ra=(uint64)func;
+  //让他使用自己的栈
+  t->context.sp=(uint64)&t->stack+STACK_SIZE-1;//因为栈是从高地址往低地址进行分配的；
+
 }
 
 void 
