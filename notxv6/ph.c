@@ -8,6 +8,14 @@
 #define NBUCKET 5
 #define NKEYS 100000
 
+//首先，问题1保证两个线程同时对一个哈希表进行插入，保证数据不丢失，需要几个锁？
+//1。一个锁 这锁保证插入的过程时原子的；
+
+pthread_mutex_t lock[NBUCKET]; // declare a lock
+
+
+
+
 struct entry {
   int key;
   int value;
@@ -16,6 +24,8 @@ struct entry {
 struct entry *table[NBUCKET];
 int keys[NKEYS];
 int nthread = 1;
+
+
 
 double
 now()
@@ -38,6 +48,7 @@ insert(int key, int value, struct entry **p, struct entry *n)
 static 
 void put(int key, int value)
 {
+  
   int i = key % NBUCKET;
 
   // is the key already present?
@@ -51,8 +62,11 @@ void put(int key, int value)
     e->value = value;
   } else {
     // the new is new.
+    pthread_mutex_lock(&lock[i]);
     insert(key, value, &table[i], table[i]);
+    pthread_mutex_unlock(&lock[i]);
   }
+
 }
 
 static struct entry*
@@ -106,6 +120,10 @@ main(int argc, char *argv[])
   if (argc < 2) {
     fprintf(stderr, "Usage: %s nthreads\n", argv[0]);
     exit(-1);
+  }
+  for(int i=0;i<NBUCKET;++i)
+  {
+    pthread_mutex_init(&lock[i], NULL);
   }
   nthread = atoi(argv[1]);
   tha = malloc(sizeof(pthread_t) * nthread);
